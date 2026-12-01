@@ -32,7 +32,42 @@ create table if not exists status(k text primary key, v text);
 create table if not exists entscheidung(id integer primary key, zeit text, modell text, ergebnis text, gesetzt text, kosten real default 0, vorher text);
 create table if not exists fehler(zeit text, id integer, meldung text);
 create table if not exists korrektur(id integer, feld text, ki text, nutzer text, korrespondent text, zeit text, primary key(id, feld));
+create table if not exists kosten(zeit text, modell text, zweck text, dok_id integer, tokens_ein integer, tokens_aus integer, kosten real);
+create index if not exists kosten_zeit on kosten(zeit);
+create table if not exists konto(zeit text primary key, nutzung real, nutzung_tag real, guthaben real);
 """)
+ELTERN_TAGS = {"Person", "Thema"}   # Paperless hängt Eltern-Tags automatisch an – sind keine Korrektur des Nutzers
+
+
+def kosten_buchen(modell, zweck, usage, dok_id=None, zeit=None):
+    """Bucht die Kosten eines KI-Aufrufs in die Kostenstatistik."""
+    usage = usage or {}
+    with LOCK:
+        DB.execute("insert into kosten values(?,?,?,?,?,?,?)", (zeit or datetime.datetime.now().isoformat(timespec="seconds"), modell, zweck, dok_id,
+                   usage.get("prompt_tokens") or 0, usage.get("completion_tokens") or 0, usage.get("cost") or 0))
+        DB.commit()
+
+
+def konto_merken():
+    """Merkt sich den Verbrauch des OpenRouter-Schlüssels (für Kosten, die nicht über den Sortierer laufen, z.B. Paperless-Chat)."""
+    basis = CFG.get("ki_endpunkt", "https://openrouter.ai/api/v1").rstrip("/")
+    if "openrouter.ai" not in basis:
+        return
+    def hole(p):
+        r = urllib.request.Request(basis + p, headers={"Authorization": "Bearer " + CFG["openrouter_key"]})
+        return json.load(urllib.request.urlopen(r, timeout=30))["data"]
+    try:
+        k = hole("/key")
+        try:
+            c = hole("/credits"); guthaben = c["total_credits"] - c["total_usage"]
+        except Exception:
+            guthaben = None
+        with LOCK:
+            DB.execute("insert or replace into konto values(?,?,?,?)", (datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                       k.get("usage"), k.get("usage_daily"), guthaben))
+            DB.commit()
+    except Exception as e:
+        log.warning("Kontostand nicht abrufbar: %s", e)
 
 # ---------------------------------------------------------------- Paperless-API
 def api(pfad, methode="GET", daten=None):
@@ -109,7 +144,7 @@ def beispiele(doc):
             if d["id"] == doc["id"]:
                 continue
             out.append({"absender": k["name"], "titel": d["title"], "typ": S.typ_name.get(d["document_type"]),
-                        "tags": [S.tag_name.get(t) for t in d["tags"]], "speicherpfad": S.pfad_name.get(d["storage_path"])})
+                        "tags": [S.tag_name.get(t) for t in d["tags"] if S.tag_name.get(t) not in ELTERN_TAGS], "speicherpfad": S.pfad_name.get(d["storage_path"])})
     return out[:5]
 
 # ---------------------------------------------------------------- Entscheidung
@@ -120,11 +155,12 @@ def entscheide(doc):
     korr = sorted(S.korr)
     bsp, regeln = beispiele(doc), lernregeln()
     with ThreadPoolExecutor(2) as ex:
-        fut = [ex.submit(K.klassifiziere, m, doc, korr, bsp, regeln) for m in CFG["modelle"]]
+        fut = [(m, ex.submit(K.klassifiziere, m, doc, korr, bsp, regeln)) for m in CFG["modelle"]]
         erg, kosten = [], 0.0
-        for f in fut:
+        for m, f in fut:
             try:
                 e_, u_ = f.result(); erg.append(e_); kosten += u_.get("cost") or 0
+                kosten_buchen(m, "Sortierung", u_, doc["id"])
             except Exception as e: log.warning("Modell-Fehler: %s", e)
     def gleich(a, b):
         return all((sorted(a[k]) == sorted(b[k])) if isinstance(a[k], list) else (str(a[k]).lower() == str(b[k]).lower()) for k in WICHTIG)
@@ -133,6 +169,7 @@ def entscheide(doc):
     else:
         try:
             e, u_ = K.klassifiziere(CFG["schiedsrichter"], doc, korr, bsp, regeln); quelle = "schiedsrichter"; kosten += u_.get("cost") or 0
+            kosten_buchen(CFG["schiedsrichter"], "Schiedsrichter", u_, doc["id"])
         except Exception as ex:
             if not erg: raise
             log.warning("Schiedsrichter-Fehler %s", ex); e = erg[0]; quelle = "fallback"
@@ -239,31 +276,48 @@ def verarbeite(doc_id):
 
 # ---------------------------------------------------------------- Korrekturen einsammeln
 def korrekturen_sammeln():
-    with LOCK:
-        _korrekturen_sammeln()
-
-
-def _korrekturen_sammeln():
+    """Vergleicht die KI-Entscheidungen der letzten 90 Tage mit dem heutigen Stand in Paperless.
+    Holt die Dokumente gebündelt (100 pro Anfrage) und sperrt die Datenbank nur kurz – die Weboberfläche bleibt erreichbar."""
     S.laden(zwingend=True)
     seit = (datetime.datetime.now() - datetime.timedelta(days=90)).isoformat()
-    for did, gesetzt in DB.execute("select id, gesetzt from entscheidung where zeit > ?", (seit,)).fetchall():
-        g = json.loads(gesetzt)
+    with LOCK:
+        eintraege = dict(DB.execute("select id, gesetzt from entscheidung where zeit > ?", (seit,)).fetchall())
+    ids = sorted(eintraege)
+    jetzt_alle = {}
+    for i in range(0, len(ids), 100):
+        teil = ",".join(map(str, ids[i:i + 100]))
         try:
-            d = api(f"documents/{did}/?fields=id,correspondent,document_type,tags,storage_path")
-        except Exception:
+            for d in api(f"documents/?id__in={teil}&page_size=100&fields=id,correspondent,document_type,tags,storage_path")["results"]:
+                jetzt_alle[d["id"]] = d
+        except Exception as e:
+            log.warning("Korrekturen: Abruf fehlgeschlagen: %s", e)
+    ignorieren = set(CFG["tags_behalten"]) | ELTERN_TAGS
+    neu = []
+    for did, gesetzt in eintraege.items():
+        d = jetzt_alle.get(did)
+        if not d:
             continue
+        g = json.loads(gesetzt)
         jetzt = {"korrespondent": S.korr_name.get(d["correspondent"]), "dokumenttyp": S.typ_name.get(d["document_type"]),
                  "speicherpfad": S.pfad_name.get(d["storage_path"]),
-                 "tags": sorted(n for n in (S.tag_name.get(t) for t in d["tags"]) if n and n not in CFG["tags_behalten"])}
+                 "tags": sorted(n for n in (S.tag_name.get(t) for t in d["tags"]) if n and n not in ignorieren)}
         for feld in ["korrespondent", "dokumenttyp", "speicherpfad", "tags"]:
-            if jetzt[feld] != g.get(feld) and not (feld == "tags" and sorted(g.get(feld) or []) == jetzt[feld]):
-                if DB.execute("select 1 from korrektur where id=? and feld=? and nutzer=?", (did, feld, json.dumps(jetzt[feld], ensure_ascii=False))).fetchone():
-                    continue
-                DB.execute("insert or replace into korrektur values(?,?,?,?,?,?)",
-                           (did, feld, json.dumps(g.get(feld), ensure_ascii=False), json.dumps(jetzt[feld], ensure_ascii=False),
-                            jetzt["korrespondent"], datetime.datetime.now().isoformat()))
-                log.info("Korrektur gelernt #%s %s: %s -> %s", did, feld, g.get(feld), jetzt[feld])
-    DB.commit()
+            a, b = g.get(feld), jetzt[feld]
+            if feld == "tags":
+                a = sorted(x for x in (a or []) if x not in ignorieren)
+            elif (str(a or "").strip().lower() == str(b or "").strip().lower()):
+                continue
+            if a == b:
+                continue
+            neu.append((did, feld, json.dumps(a, ensure_ascii=False), json.dumps(b, ensure_ascii=False), jetzt["korrespondent"]))
+    with LOCK:
+        for did, feld, a, b, korr in neu:
+            if DB.execute("select 1 from korrektur where id=? and feld=? and nutzer=?", (did, feld, b)).fetchone():
+                continue
+            DB.execute("insert or replace into korrektur values(?,?,?,?,?,?)", (did, feld, a, b, korr, datetime.datetime.now().isoformat()))
+            log.info("Korrektur gelernt #%s %s: %s -> %s", did, feld, a, b)
+        DB.commit()
+
 
 # ---------------------------------------------------------------- Hauptschleife
 def status(k, v=None):
@@ -293,7 +347,10 @@ def main():
     import web
     threading.Thread(target=web.starte, daemon=True).start()
     naechstes_lernen = time.time() + 300
+    naechstes_konto = 0
     while True:
+        if time.time() > naechstes_konto:
+            threading.Thread(target=konto_merken, daemon=True).start(); naechstes_konto = time.time() + 3600
         try:
             LETZTER_LAUF["zeit"] = datetime.datetime.now().strftime("%d.%m.%Y %H:%M:%S")
             if CFG.get("pausiert"):
@@ -309,7 +366,8 @@ def main():
                         DB.execute("insert into fehler values(?,?,?)", (datetime.datetime.now().isoformat(timespec="seconds"), d["id"], str(e)[:500])); DB.commit()
                 letzte = max(letzte, d["id"]); status("letzte_id", letzte)
             if time.time() > naechstes_lernen:
-                korrekturen_sammeln(); naechstes_lernen = time.time() + 3600
+                naechstes_lernen = time.time() + 3600
+                threading.Thread(target=korrekturen_sammeln, daemon=True).start()
         except Exception as e:
             log.error("Schleifenfehler: %s", e)
         time.sleep(CFG.get("intervall", 60))

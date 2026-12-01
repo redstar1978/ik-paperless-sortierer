@@ -25,6 +25,23 @@ for d in plan["dokumente"]:
     db.execute("insert or replace into entscheidung values(?,?,?,?,?,?,?)", (d["id"], jetzt, "erstsortierung",
                json.dumps({"steuerjahr": d["steuerjahr"] or 0}, ensure_ascii=False), json.dumps(ges, ensure_ascii=False), kosten.get(d["id"], 0),
                json.dumps(vor, ensure_ascii=False)))
+# Kostenstatistik: einmalige Kosten je Modell und Zweck übernehmen
+db.executescript("""create table if not exists kosten(zeit text, modell text, zweck text, dok_id integer, tokens_ein integer, tokens_aus integer, kosten real);""")
+db.execute("delete from kosten where zweck in ('Erstsortierung','Modelltest','Absender-Abgleich')")
+for f in sorted(os.listdir(pfad(""))):
+    if f.startswith("sortiert-"):
+        modell = f[len("sortiert-"):-len(".jsonl")].replace("_", "/", 1)
+        for l in open(pfad(f), encoding="utf-8"):
+            x = json.loads(l)
+            db.execute("insert into kosten values(?,?,?,?,?,?,?)", (jetzt, modell, "Erstsortierung", x["id"], 0, 0, x.get("cost") or 0))
+    elif f.startswith("benchmark-") and f.endswith(".json"):
+        for modell, r in json.load(open(pfad(f), encoding="utf-8")).items():
+            for i, v in r.items():
+                db.execute("insert into kosten values(?,?,?,?,?,?,?)", (jetzt, modell, "Modelltest", int(i), 0, 0, v.get("cost") or 0))
+if os.path.exists(pfad("kosten-absender.json")):
+    k = json.load(open(pfad("kosten-absender.json"), encoding="utf-8"))
+    u = k.get("usage") or {}
+    db.execute("insert into kosten values(?,?,?,?,?,?,?)", (jetzt, k["modell"], "Absender-Abgleich", None, u.get("prompt_tokens") or 0, u.get("completion_tokens") or 0, u.get("cost") or 0))
 letzte = api("documents/?ordering=-id&page_size=1&fields=id")["results"][0]["id"]
 db.execute("insert or replace into status values('letzte_id', ?)", (str(letzte),)); db.commit()
 print(f"{len(plan['dokumente'])} Einträge übernommen, letzte Dokument-ID {letzte}, Kosten gesamt ${sum(kosten.values()):.2f}")

@@ -40,6 +40,8 @@ Und das Ganze ist günstig: **im laufenden Betrieb meist unter 1 $ im Monat** (s
 - **Korrigiert Altlasten:** zusammengeführte Absender, bessere Titel, offensichtlich falsche Datumsangaben.
 - **Weboberfläche** mit Aktenregal, Statistiken, Verlauf (vorher/nachher je Dokument), gelernten Korrekturen,
   der kompletten Ordnung und Einstellungen.
+- **Kostenstatistik:** Was hat es heute, diese Woche, diesen Monat, dieses Jahr gekostet – aufgeteilt nach Modell und
+  Grund (Sortierung, Schiedsrichter, KI-Suche, Paperless-Chat, einmalige Erstsortierung), mit Prognose und Guthaben-Reichweite.
 - **KI-Suche im Dialog:** „Wo ist die Lohnsteuerbescheinigung 2025?“ – die KI durchsucht Paperless, liest die
   passenden Dokumente und zeigt sie als Karten an.
 - Nur Python-Standardbibliothek, keine Abhängigkeiten. Läuft in jedem kleinen Container.
@@ -47,8 +49,8 @@ Und das Ganze ist günstig: **im laufenden Betrieb meist unter 1 $ im Monat** (s
 <table>
 <tr><td><img src="docs/screenshots/ki-suche.png" alt="KI-Suche"></td><td><img src="docs/screenshots/verlauf.png" alt="Verlauf"></td></tr>
 <tr><td align="center">KI-Suche im Dialog</td><td align="center">Verlauf: was wurde mit welchem Dokument gemacht</td></tr>
-<tr><td><img src="docs/screenshots/gelernt.png" alt="Gelernt"></td><td><img src="docs/screenshots/ordnung.png" alt="Ordnung"></td></tr>
-<tr><td align="center">Gelernte Korrekturen</td><td align="center">Die feste Ordnung</td></tr>
+<tr><td><img src="docs/screenshots/kosten.png" alt="Kosten"></td><td><img src="docs/screenshots/gelernt.png" alt="Gelernt"></td></tr>
+<tr><td align="center">Kostenstatistik nach Zeitraum, Modell und Grund</td><td align="center">Gelernte Korrekturen</td></tr>
 </table>
 
 <p align="center"><img src="docs/screenshots/handy.png" width="300" alt="Ansicht auf dem Handy"></p>
@@ -116,7 +118,7 @@ ein drittes. Wer sparen will, lässt den Schiedsrichter weg oder testet erst mit
 der Agent nennt dir vor jedem größeren Lauf die erwarteten Kosten und fragt nach.
 
 Tipp: Bei OpenRouter kannst du für deinen Schlüssel ein **Ausgabenlimit** setzen (z.B. 5 $ im Monat) –
-dann kann nie mehr ausgegeben werden, egal was passiert. Die Weboberfläche zeigt die Kosten jederzeit an.
+dann kann nie mehr ausgegeben werden, egal was passiert. Die Seite „Kosten“ der Weboberfläche zeigt jederzeit, was wofür angefallen ist.
 
 ## Demo ansehen (ohne Paperless, ohne Schlüssel)
 

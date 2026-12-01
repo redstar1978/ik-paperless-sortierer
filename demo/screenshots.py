@@ -10,7 +10,7 @@ try:
         b = p.chromium.launch()
         c = b.new_context(viewport={"width": 1366, "height": 900}, http_credentials={"username": "demo", "password": "demo"}, device_scale_factor=1.5)
         pg = c.new_page(); U = "http://localhost:3999"
-        for name, pfad, voll in [("uebersicht", "/", True), ("verlauf", "/verlauf", False), ("gelernt", "/lernen", False), ("ordnung", "/ordnung", False), ("einstellungen", "/einstellungen", False)]:
+        for name, pfad, voll in [("uebersicht", "/", True), ("verlauf", "/verlauf", False), ("kosten", "/kosten?z=woche", True), ("gelernt", "/lernen", False), ("ordnung", "/ordnung", False), ("einstellungen", "/einstellungen", False)]:
             pg.goto(U + pfad); pg.wait_for_timeout(900); pg.screenshot(path=f"{ZIEL}/{name}.png", full_page=voll)
         pg.goto(U + "/suche"); pg.fill("#frage", "Wo finde ich die Lohnsteuerbescheinigungen für 2025?"); pg.keyboard.press("Enter")
         pg.wait_for_selector(".karteikarte"); pg.wait_for_timeout(800); pg.screenshot(path=f"{ZIEL}/ki-suche.png")

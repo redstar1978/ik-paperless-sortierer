@@ -160,7 +160,7 @@ def q(sql, *a):
 
 def seite(titel, aktiv, inhalt, skript=""):
     nav = "".join(f'<a href="{u}" class="{"an " if u == aktiv else ""}{"such" if u == "/suche" else ""}">{n}</a>' for u, n in
-                  [("/", "Übersicht"), ("/suche", "KI-Suche"), ("/verlauf", "Verlauf"), ("/lernen", "Gelernt"), ("/ordnung", "Ordnung"), ("/einstellungen", "Einstellungen")])
+                  [("/", "Übersicht"), ("/suche", "KI-Suche"), ("/verlauf", "Verlauf"), ("/kosten", "Kosten"), ("/lernen", "Gelernt"), ("/ordnung", "Ordnung"), ("/einstellungen", "Einstellungen")])
     zust = '<i class="pause"></i>pausiert' if CFG.get("pausiert") else '<i></i>aktiv'
     return f"""<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{E(titel)} · IK Sortierer</title><link rel="icon" href="/static/sortierer-logo.svg"><style>{CSS}</style></head><body>
@@ -340,6 +340,212 @@ def einstellungen(meldung=""):
 <div class="feld"><label><b>Zuletzt gesehene Dokument-Nr.</b></label><span class="nr">#{E(str(S_.status('letzte_id')))}</span></div>""")
 
 
+
+# ---------------------------------------------------------------- Kostenstatistik
+ZWECK = {  # Name: (Farbe, Erklärung, einmalig?)
+    "Sortierung": ("#0E5E63", "Zwei günstige Modelle lesen jedes neue Dokument.", False),
+    "Schiedsrichter": ("#F05A1A", "Starkes Modell, nur wenn sich die beiden uneinig sind.", False),
+    "KI-Suche": ("#5B7083", "Deine Fragen in der KI-Suche dieser Oberfläche.", False),
+    "Paperless-Chat & Suchindex": ("#7FB8BC", "Chat und Such-Index in Paperless selbst (aus dem OpenRouter-Konto ermittelt).", False),
+    "Erstsortierung": ("#9AA6B2", "Einmaliges Aufräumen des ganzen Archivs.", True),
+    "Modelltest": ("#C9D1D9", "Einmaliger Vergleich der Modelle vor dem Start.", True),
+    "Absender-Abgleich": ("#C9D1D9", "Einmaliges Zusammenführen doppelter Absender.", True),
+}
+CSS_KOSTEN = """
+.zeitwahl{display:flex;gap:4px;flex-wrap:wrap;background:var(--fl);border:1px solid var(--linie);border-radius:10px;padding:4px;width:fit-content}
+.zeitwahl a{padding:8px 14px;border-radius:7px;text-decoration:none;color:var(--grau);font-weight:600;font-size:14px}
+.zeitwahl a.an{background:var(--nacht);color:var(--papier)}
+.kopfzeile{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin:28px 0 12px}
+.saeulen-rahmen{overflow-x:auto;border:1px solid var(--linie);border-radius:12px;background:var(--karte);padding:18px 18px 8px}
+.saeulen{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(18px,1fr);gap:4px;align-items:end;height:220px;min-width:520px;border-bottom:1px solid var(--ink);position:relative}
+.saeule{display:flex;flex-direction:column-reverse;height:100%;justify-content:flex-start;position:relative}
+.saeule i{display:block;width:100%;min-height:0}
+.saeule i:last-child{border-radius:3px 3px 0 0}
+.saeule b{position:absolute;left:50%;transform:translateX(-50%);font:500 11px "Plex Mono",monospace;color:var(--grau);white-space:nowrap}
+.saeulen-achse{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(18px,1fr);gap:4px;min-width:520px;font-size:12px;color:var(--grau);padding-top:6px}
+.saeulen-achse span{text-align:center;white-space:nowrap;overflow:hidden}
+.legende2{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--grau);margin-top:12px}
+.legende2 i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.zweck{display:grid;grid-template-columns:14px minmax(0,1fr) minmax(60px,180px) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--linie)}
+.zweck .punkt{width:12px;height:12px;border-radius:3px}
+.zweck small{display:block;color:var(--grau);font-size:13px}
+.zweck .balken2{height:8px;border-radius:2px;background:var(--fl);overflow:hidden}.zweck .balken2 i{display:block;height:100%}
+.zweck b{font:500 15px "Plex Mono",monospace;text-align:right;white-space:nowrap}
+.einmalig{display:flex;gap:18px;align-items:center;flex-wrap:wrap;background:var(--fl);border:1px solid var(--linie);border-radius:12px;padding:16px 20px;margin-top:14px}
+.einmalig b{font:500 26px "Plex Mono",monospace}
+td.zahl,th.zahl{text-align:right;font-family:"Plex Mono",monospace;white-space:nowrap}
+"""
+
+
+def geld(x):
+    x = x or 0
+    if x == 0: return "0 ct"
+    if x < 0.01: return f"{x * 100:.2f} ct".replace(".", ",")
+    if x < 1: return f"{x * 100:.1f} ct".replace(".", ",").replace(",0 ct", " ct")
+    return f"{x:.2f} $".replace(".", ",")
+
+
+def modellname(m):
+    if not m or m.startswith("("): return m or "–"
+    anbieter, _, name = m.partition("/")
+    return name.replace("-", " ").replace("claude", "Claude").replace("gpt", "GPT").replace("qwen", "Qwen").title().replace("Gpt", "GPT") + f" <span class='klein'>({E(anbieter)})</span>"
+
+
+def kosten_daten():
+    rows = [dict(zeit=z, modell=m, zweck=w, dok=d, tin=a or 0, tout=b or 0, kosten=k or 0)
+            for z, m, w, d, a, b, k in q("select zeit, modell, zweck, dok_id, tokens_ein, tokens_aus, kosten from kosten")]
+    # Paperless-Chat & Index: Verbrauch des OpenRouter-Schlüssels je UTC-Tag minus eigene Buchungen
+    konto = q("select zeit, nutzung, nutzung_tag from konto order by zeit")
+    tag_ende, vorher = {}, None
+    for z, n, nt in konto:
+        tag_ende[z[:10]] = (n, nt)
+    eigene = collections.Counter()
+    for r in rows:
+        try:
+            utc = datetime.datetime.fromisoformat(r["zeit"]).astimezone(datetime.timezone.utc).date().isoformat()
+        except ValueError:
+            utc = r["zeit"][:10]
+        eigene[utc] += r["kosten"]
+    for tag in sorted(tag_ende):
+        n, nt = tag_ende[tag]
+        verbrauch = (n - vorher) if (vorher is not None and n is not None) else (nt or 0)
+        vorher = n
+        rest = (verbrauch or 0) - eigene[tag]
+        if rest > 0.0005:
+            rows.append(dict(zeit=tag + "T12:00:00", modell="(Paperless)", zweck="Paperless-Chat & Suchindex", dok=None, tin=0, tout=0, kosten=rest))
+    return rows
+
+
+_DOK_RATE = {"zeit": 0, "wert": 30.0}
+
+
+def dok_rate():
+    """Neue Dokumente pro Monat (Schnitt der letzten 90 Tage), stündlich zwischengespeichert."""
+    import time as _t
+    if _t.time() - _DOK_RATE["zeit"] > 3600:
+        try:
+            seit = (datetime.date.today() - datetime.timedelta(days=90)).isoformat()
+            _DOK_RATE["wert"] = max(1.0, S_.api(f"documents/?page_size=1&fields=id&added__date__gt={seit}")["count"] / 3)
+        except Exception:
+            pass
+        _DOK_RATE["zeit"] = _t.time()
+    return _DOK_RATE["wert"]
+
+
+def kosten_seite(p):
+    z = p.get("z", ["tag"])[0]
+    mit_erst = p.get("erst", ["0"])[0] == "1"
+    rows = kosten_daten()
+    heute = datetime.date.today()
+    def datum(r): return datetime.date.fromisoformat(r["zeit"][:10])
+    laufend = [r for r in rows if not ZWECK.get(r["zweck"], ("", "", False))[2]]
+    einmal = [r for r in rows if ZWECK.get(r["zweck"], ("", "", False))[2]]
+    summe = lambda rs: sum(r["kosten"] for r in rs)
+    montag = heute - datetime.timedelta(days=heute.weekday())
+    kz = [("Heute", summe(r for r in laufend if datum(r) == heute)),
+          ("Diese Woche", summe(r for r in laufend if datum(r) >= montag)),
+          ("Dieser Monat", summe(r for r in laufend if datum(r) >= heute.replace(day=1))),
+          ("Dieses Jahr", summe(r for r in laufend if datum(r) >= heute.replace(month=1, day=1))),
+          ("Laufend gesamt", summe(laufend))]
+    # Prognose aus den letzten 30 Tagen
+    seit30 = heute - datetime.timedelta(days=29)
+    l30 = [r for r in laufend if datum(r) >= seit30]
+    tage_aktiv = (heute - min((datum(r) for r in laufend), default=heute)).days + 1
+    guthaben = q("select guthaben from konto where guthaben is not null order by zeit desc limit 1")
+    guthaben = guthaben[0][0] if guthaben else None
+    neu_doks = len({r["dok"] for r in l30 if r["zweck"] in ("Sortierung", "Schiedsrichter") and r["dok"]})
+    pro_dok = summe(r for r in l30 if r["zweck"] in ("Sortierung", "Schiedsrichter")) / neu_doks if neu_doks else None
+    if tage_aktiv >= 14:
+        monat_prognose = summe(l30) / min(30, tage_aktiv) * 30
+        prognose_text = "aus dem Verbrauch der letzten 30 Tage"
+    else:  # zu wenig Daten: aus der Zahl neuer Dokumente der letzten 90 Tage schätzen
+        doks_monat = dok_rate()
+        monat_prognose = doks_monat * (pro_dok or 0.003) + 0.10
+        prognose_text = f"geschätzt aus ca. {doks_monat:.0f} neuen Dokumenten pro Monat plus einigen Suchfragen – genauer nach 14 Tagen Betrieb"
+    # Zeitachse
+    if z == "woche":
+        n = 12; start = montag - datetime.timedelta(weeks=n - 1)
+        schluessel = lambda d: (d - datetime.timedelta(days=d.weekday()))
+        eimer = [start + datetime.timedelta(weeks=i) for i in range(n)]
+        beschr = lambda d: f"KW {d.isocalendar()[1]}"; titel_z = "letzte 12 Wochen"
+    elif z == "monat":
+        eimer = []; d = heute.replace(day=1)
+        for _ in range(12):
+            eimer.insert(0, d); d = (d - datetime.timedelta(days=1)).replace(day=1)
+        schluessel = lambda d: d.replace(day=1); start = eimer[0]
+        mon = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
+        beschr = lambda d: f"{mon[d.month - 1]} {str(d.year)[2:]}"; titel_z = "letzte 12 Monate"
+    elif z == "jahr":
+        jahre = sorted({datum(r).year for r in rows} | {heute.year})
+        eimer = [datetime.date(j, 1, 1) for j in range(jahre[0], heute.year + 1)]
+        schluessel = lambda d: d.replace(month=1, day=1); start = eimer[0]
+        beschr = lambda d: str(d.year); titel_z = "alle Jahre"
+    else:
+        z = "tag"; n = 30; start = heute - datetime.timedelta(days=n - 1)
+        eimer = [start + datetime.timedelta(days=i) for i in range(n)]
+        schluessel = lambda d: d; beschr = lambda d: f"{d.day}.{d.month}."; titel_z = "letzte 30 Tage"
+    basis = rows if mit_erst else laufend
+    im_zeitraum = [r for r in basis if datum(r) >= start]
+    werte = {e: collections.Counter() for e in eimer}
+    for r in im_zeitraum:
+        k = schluessel(datum(r))
+        if k in werte: werte[k][r["zweck"]] += r["kosten"]
+    mx = max([sum(c.values()) for c in werte.values()] + [1e-9])
+    zwecke = [w for w in ZWECK if any(c[w] for c in werte.values())]
+    saeulen = []
+    for e in eimer:
+        c = werte[e]; tot = sum(c.values())
+        teile = "".join(f'<i title="{E(w)}: {geld(c[w])}" style="height:{100 * c[w] / mx:.2f}%;background:{ZWECK[w][0]}"></i>' for w in zwecke if c[w])
+        wert = f'<b style="bottom:calc({100 * tot / mx:.1f}% + 3px)">{geld(tot)}</b>' if tot and (len(eimer) <= 14 or tot >= mx * .6) else ""
+        saeulen.append(f'<div class="saeule" title="{beschr(e)}: {geld(tot)}">{teile}{wert}</div>')
+    jede = max(1, len(eimer) // 10)
+    achse = "".join(f"<span>{beschr(e) if i % jede == 0 or i == len(eimer) - 1 else ''}</span>" for i, e in enumerate(eimer))
+    leg = "".join(f'<span><i style="background:{ZWECK[w][0]}"></i>{E(w)}</span>' for w in zwecke) or '<span>Noch keine Kosten in diesem Zeitraum.</span>'
+    # Wofür?
+    nach_zweck = collections.defaultdict(lambda: [0.0, 0])
+    for r in im_zeitraum: nach_zweck[r["zweck"]][0] += r["kosten"]; nach_zweck[r["zweck"]][1] += 1
+    gz = sum(v[0] for v in nach_zweck.values()) or 1e-9
+    zw_html = "".join(f'<div class="zweck"><span class="punkt" style="background:{ZWECK.get(w, ("#999",))[0]}"></span><span><b style="font:600 15px Plex Sans,sans-serif;text-align:left">{E(w)}</b>'
+                      f'<small>{E(ZWECK.get(w, ("", ""))[1])} · {n} {"Tag(e)" if w.startswith("Paperless") else "Anfragen"}</small></span>'
+                      f'<span class="balken2"><i style="width:{100 * k / gz:.1f}%;background:{ZWECK.get(w, ("#999",))[0]}"></i></span><b>{geld(k)}</b></div>'
+                      for w, (k, n) in sorted(nach_zweck.items(), key=lambda kv: -kv[1][0])) or '<p class="klein">Noch keine Kosten in diesem Zeitraum.</p>'
+    # Welches Modell?
+    nm = collections.defaultdict(lambda: [0, 0, 0, 0.0])
+    for r in im_zeitraum:
+        x = nm[r["modell"]]; x[0] += 1; x[1] += r["tin"]; x[2] += r["tout"]; x[3] += r["kosten"]
+    gm = sum(v[3] for v in nm.values()) or 1e-9
+    tok = lambda t: f"{t / 1e6:.2f} Mio".replace(".", ",") if t >= 1e5 else f"{t:,}".replace(",", ".")
+    mod_html = "".join(f"<tr><td>{modellname(m)}</td><td class='zahl'>{a if not m.startswith('(') else '–'}</td><td class='zahl'>{tok(ti) if ti else '–'}</td><td class='zahl'>{tok(to) if to else '–'}</td>"
+                       f"<td class='zahl'>{geld(k / a) if a and not m.startswith('(') else '–'}</td><td class='zahl'><b>{geld(k)}</b></td><td style='min-width:90px'><div class='balken2' style='height:8px;border-radius:2px;background:var(--fl)'><i style='display:block;height:8px;border-radius:2px;width:{100 * k / gm:.1f}%;background:var(--petrol)'></i></div></td></tr>"
+                       for m, (a, ti, to, k) in sorted(nm.items(), key=lambda kv: -kv[1][3]))
+    # teuerste Vorgänge
+    teuer = sorted((r for r in im_zeitraum if r["dok"] or r["zweck"] == "KI-Suche"), key=lambda r: -r["kosten"])[:8]
+    teuer_html = "".join(f"<tr><td class='nr'>{r['zeit'][8:10]}.{r['zeit'][5:7]}. {r['zeit'][11:16]}</td><td>{E(r['zweck'])}</td><td>{modellname(r['modell'])}</td><td>{dok_link(r['dok']) if r['dok'] else '–'}</td><td class='zahl'><b>{geld(r['kosten'])}</b></td></tr>" for r in teuer)
+    # einmalig
+    em = collections.Counter()
+    for r in einmal: em[r["modell"]] += r["kosten"]
+    einmal_html = ""
+    if einmal:
+        teile = " · ".join(f"{modellname(m)} {geld(k)}" for m, k in em.most_common())
+        einmal_html = (f'<div class="einmalig"><b>{geld(summe(einmal))}</b><span><strong>Einmalige Kosten</strong> der Erstsortierung am {E(min(r["zeit"] for r in einmal)[8:10])}.{E(min(r["zeit"] for r in einmal)[5:7])}.'
+                       f'<br><span class="klein">{teile}</span></span><a href="?z={z}&erst={0 if mit_erst else 1}" style="margin-left:auto">{"Im Diagramm ausblenden" if mit_erst else "Im Diagramm anzeigen"}</a></div>')
+    zw = "".join(f'<a class="{"an" if z == k else ""}" href="?z={k}&erst={1 if mit_erst else 0}">{n}</a>' for k, n in [("tag", "Tage"), ("woche", "Wochen"), ("monat", "Monate"), ("jahr", "Jahre")])
+    kzh = "".join(f"<div><b>{geld(v)}</b><span>{n}</span><small>{'ohne einmalige Erstsortierung' if n == 'Laufend gesamt' else ''}</small></div>" for n, v in kz)
+    gut = (f"<div><b>{geld(guthaben)}</b><span>Guthaben übrig</span><small>{('reicht noch ca. ' + (f'{guthaben / monat_prognose:.0f} Monate' if guthaben / monat_prognose < 120 else 'viele Jahre')) if monat_prognose > 0.001 else 'bei OpenRouter'}</small></div>" if guthaben is not None else "")
+    titel = f"Letzte 30 Tage: {geld(summe(l30))}" + (f", ca. {geld(pro_dok)} pro Dokument" if pro_dok else "")
+    return seite("Kosten", "/kosten", f"""<style>{CSS_KOSTEN}</style>
+<h1>{E(titel)}</h1>
+<p class="unter">Zu erwarten sind etwa <b>{geld(monat_prognose)} im Monat</b> ({E(prognose_text)}). Alle Beträge sind die tatsächlichen OpenRouter-Kosten der einzelnen Anfragen.</p>
+<div class="zahlen">{kzh}{gut}</div>
+{einmal_html}
+<div class="kopfzeile"><h2 style="margin:0">Kosten im Verlauf <span class="klein" style="font:400 14px Plex Sans,sans-serif">{titel_z}{', inkl. Erstsortierung' if mit_erst else ''}</span></h2><nav class="zeitwahl">{zw}</nav></div>
+<div class="saeulen-rahmen"><div class="saeulen">{''.join(saeulen)}</div><div class="saeulen-achse">{achse}</div><div class="legende2">{leg}</div></div>
+<h2>Wofür ist es entstanden? <span class="klein" style="font:400 14px Plex Sans,sans-serif">{titel_z}</span></h2>{zw_html}
+<div><h2>Welches Modell hat was gekostet? <span class="klein" style="font:400 14px Plex Sans,sans-serif">{titel_z}</span></h2><div class="tafel"><table><tr><th>Modell</th><th class="zahl">Anfragen</th><th class="zahl">Tokens ein</th><th class="zahl">aus</th><th class="zahl">Ø je Anfrage</th><th class="zahl">Kosten</th><th></th></tr>{mod_html or '<tr><td colspan=7>Noch keine Kosten.</td></tr>'}</table></div>
+<p class="klein">Tokens sind Textstücke (etwa ¾ Wort). „ein“ = gelesener Dokumenttext, „aus“ = Antwort der KI. Bei älteren Einträgen wurden noch keine Tokens erfasst.</p></div>
+<h2>Teuerste Vorgänge <span class="klein" style="font:400 14px Plex Sans,sans-serif">{titel_z}</span></h2><div class="tafel"><table><tr><th>Zeit</th><th>Wofür</th><th>Modell</th><th>Dok.</th><th class="zahl">Kosten</th></tr>{teuer_html or '<tr><td colspan=5>Noch nichts.</td></tr>'}</table></div>
+<p class="klein" style="margin-top:18px">Tipp: Bei OpenRouter kannst du für deinen Schlüssel ein Ausgabenlimit setzen (openrouter.ai → Settings → Keys). Der Kontostand wird stündlich abgefragt.</p>""")
+
 # ---------------------------------------------------------------- KI-Suche
 SUCH_SKRIPT = """<script>{
 const V=document.getElementById('verlauf'),F=document.getElementById('frage'),Fo=document.getElementById('form');let hist=[];
@@ -450,6 +656,7 @@ Antworte kurz, freundlich und konkret auf Deutsch. Nenne jedes Dokument, auf das
                                      headers={"Authorization": "Bearer " + CFG["openrouter_key"], "Content-Type": "application/json", "X-Title": "IK Sortierer Suche"})
         d = json.load(urllib.request.urlopen(req, timeout=180))
         kosten += (d.get("usage") or {}).get("cost") or 0
+        S_.kosten_buchen(modell, "KI-Suche", d.get("usage"))
         m = d["choices"][0]["message"]
         if not m.get("tool_calls"):
             antwort = m.get("content") or "Dazu habe ich nichts gefunden."
@@ -511,6 +718,7 @@ class H(BaseHTTPRequestHandler):
                 with urllib.request.urlopen(req, timeout=60) as r:
                     return self.senden(r.read(), r.headers.get("Content-Type", "image/webp"), cache=True)
             if u.path == "/verlauf": return self.antwort(verlauf(p))
+            if u.path == "/kosten": return self.antwort(kosten_seite(p))
             r = {"/": uebersicht, "/suche": suche_seite, "/lernen": lernen, "/ordnung": ordnung, "/einstellungen": einstellungen}.get(u.path)
             if r: return self.antwort(r())
             self.antwort(seite("Nicht gefunden", "", "<h1>Seite nicht gefunden</h1>"), 404)
@@ -548,5 +756,10 @@ class H(BaseHTTPRequestHandler):
         self.weiter("/")
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 64
+
+
 def starte():
-    ThreadingHTTPServer(("0.0.0.0", CFG.get("web_port", 3000)), H).serve_forever()
+    Server(("0.0.0.0", CFG.get("web_port", 3000)), H).serve_forever()

@@ -24,6 +24,8 @@ erg = {}
 with ThreadPoolExecutor(12) as ex:
     for m, i, e, c, dt in ex.map(lauf, [(m, d) for m in a.modelle for d in stichprobe]):
         erg.setdefault(m, {})[i] = {"e": e, "cost": c, "zeit": dt}
+import os
+speichern("benchmark-" + str(len([f for f in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "arbeit")) if f.startswith("benchmark")])) + ".json", erg)
 speichern("benchmark.json", erg)
 ref = erg[a.modelle[0]]
 j = lambda x, y: len(set(x) & set(y)) / max(1, len(set(x) | set(y)))

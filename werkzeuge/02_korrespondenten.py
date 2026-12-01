@@ -31,6 +31,7 @@ m = {x["alt"]: x["neu"].strip() for x in json.loads(txt)["zuordnung"]}
 for _, name in rows:
     m.setdefault(name, name)          # vergessene Namen bleiben wie sie sind
 speichern("korr-mapping.json", m)
+speichern("kosten-absender.json", {"modell": modell, "usage": u})
 g = collections.defaultdict(list)
 for a, n in m.items(): g[n].append(a)
 print(f"{len(rows)} Namen -> {len(set(m.values()) - {''})} kanonische, {len(g[''])} unbrauchbar. Kosten ${u.get('cost', 0):.2f}")

@@ -58,14 +58,16 @@ def pfad_fuer(typ, themen, person, absender, jahr):
 
 
 heute = datetime.date.today()
+ERST = heute - datetime.timedelta(days=155)
 eintraege, nr = [], 1000
+kliste = []
 for i in range(1480):
     a = rnd.choices(list(ABSENDER), weights=[14, 12, 8, 7, 6, 9, 4, 3, 4, 2, 2, 2, 2, 2, 3, 1, 1, 2, 1, 1, 3, 2])[0]
     typ, themen, person, titel = ABSENDER[a]
     d = heute - datetime.timedelta(days=rnd.randint(40, 2900))
-    neu = i >= 1420
+    neu = i >= 1300
     if neu:
-        d = heute - datetime.timedelta(days=rnd.randint(0, 29))
+        d = heute - datetime.timedelta(days=rnd.randint(0, 150))
     nr += 1
     t = titel.format(m=f"{MONATE[d.month - 1]} {d.year}", j=d.year - (1 if "Steuer" in titel else 0))
     sp, sj = pfad_fuer(typ, themen, person, a, d.year - 1 if typ == "Bescheid" else d.year)
@@ -74,12 +76,33 @@ for i in range(1480):
            "datum": d.isoformat(), "dokumenttyp": rnd.choice(["Info", "Rechnung", "Dokument", "Schreiben", typ]),
            "tags": rnd.sample(ALTE_TAGS, 3), "speicherpfad": None}
     zeit = (datetime.datetime.combine(d, datetime.time(rnd.randint(7, 21), rnd.randint(0, 59))) if neu else
-            datetime.datetime.combine(heute - datetime.timedelta(days=35), datetime.time(18, 0)))
+            datetime.datetime.combine(ERST, datetime.time(18, 0)))
     quelle = "erstsortierung" if not neu else ("schiedsrichter" if rnd.random() < .12 else "einig")
     kosten = rnd.uniform(.0006, .0012) if quelle != "schiedsrichter" else rnd.uniform(.006, .011)
+    zs = zeit.isoformat(timespec="seconds")
+    if quelle == "erstsortierung":
+        kliste += [(zs, "anthropic/claude-haiku-5.5", "Erstsortierung", nr, 4200, 160, rnd.uniform(.0005, .0009)),
+                   (zs, "openai/gpt-6-luna", "Erstsortierung", nr, 4200, 150, rnd.uniform(.0002, .0005))]
+        if rnd.random() < .25: kliste.append((zs, "anthropic/claude-sonnet-5.5", "Erstsortierung", nr, 4200, 170, rnd.uniform(.006, .011)))
+    else:
+        kliste += [(zs, "anthropic/claude-haiku-5.5", "Sortierung", nr, 900, 160, rnd.uniform(.0004, .0008)),
+                   (zs, "openai/gpt-6-luna", "Sortierung", nr, 4100, 150, rnd.uniform(.0002, .0004))]
+        if quelle == "schiedsrichter": kliste.append((zs, "anthropic/claude-sonnet-5.5", "Schiedsrichter", nr, 4300, 180, rnd.uniform(.006, .011)))
     eintraege.append((nr, zeit.isoformat(timespec="seconds"), quelle, json.dumps({"steuerjahr": sj, "gewerbe": "Gewerbe" in themen, "gewerbe_art": ("Einnahme" if a == "Max Muster" else "Ausgabe") if "Gewerbe" in themen else ""}),
                       json.dumps(ges, ensure_ascii=False), kosten, json.dumps(vor, ensure_ascii=False)))
 S.DB.executemany("insert or replace into entscheidung values(?,?,?,?,?,?,?)", eintraege)
+for i in range(70):   # Fragen an die KI-Suche
+    t = datetime.datetime.combine(heute - datetime.timedelta(days=rnd.randint(0, 150)), datetime.time(rnd.randint(8, 22), rnd.randint(0, 59)))
+    kliste.append((t.isoformat(timespec="seconds"), "anthropic/claude-haiku-5.5", "KI-Suche", None, 6000, 300, rnd.uniform(.002, .009)))
+kliste += [((ERST - datetime.timedelta(hours=3)).isoformat() + "T15:00:00", "anthropic/claude-sonnet-5.5", "Absender-Abgleich", None, 9000, 30000, .31)]
+kliste += [(ERST.isoformat() + "T14:00:00", m, "Modelltest", 0, 4000, 150, k) for m, k in [("anthropic/claude-sonnet-5.5", .9), ("anthropic/claude-haiku-5.5", .07), ("openai/gpt-6-luna", .02), ("google/gemini-3.1-flash-lite", .09)]]
+S.DB.executemany("insert into kosten values(?,?,?,?,?,?,?)", kliste)
+stand = sum(k[-1] for k in kliste if k[0][:10] < (heute - datetime.timedelta(days=150)).isoformat())
+for tag in range(150, -1, -1):   # Kontostand: eigene Kosten + etwas Paperless-Chat
+    d = heute - datetime.timedelta(days=tag)
+    eigene = sum(k[-1] for k in kliste if k[0][:10] == d.isoformat())
+    stand += eigene + (rnd.uniform(.001, .02) if rnd.random() < .4 else 0)
+    S.DB.execute("insert or replace into konto values(?,?,?,?)", (d.isoformat() + "T23:30:00+00:00", stand, 0, 18.40))
 for did, feld, ki, nutzer, k in [(2391, "dokumenttyp", "Schreiben / Information", "Bescheid", "Finanzamt Musterstadt"),
                                  (2388, "tags", ["Familie", "Freizeit & Urlaub"], ["Lena", "Freizeit & Urlaub"], "Campingpark Seeblick"),
                                  (2370, "speicherpfad", "Privat: Max", "Gewerbe Ausgabe", "Holzhandel Eiche")]:
