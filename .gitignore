@@ -1,0 +1,9 @@
+# Zugangsdaten und persönliche Ordnung
+sortierer/config.json
+sortierer/taxonomie.json
+*.db
+# Arbeitsdateien der Erstsortierung (enthalten Dokumenttexte!)
+werkzeuge/arbeit/
+__pycache__/
+*.pyc
+.env

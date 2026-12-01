@@ -1,0 +1,16 @@
+{
+  "paperless_url": "http://PAPERLESS-HOST:8000",
+  "paperless_link": "http://PAPERLESS-HOST:8000",
+  "paperless_token": "HIER-DEIN-PAPERLESS-API-TOKEN",
+  "openrouter_key": "HIER-DEIN-OPENROUTER-KEY",
+  "modelle": ["anthropic/claude-haiku-5.5", "openai/gpt-6-luna"],
+  "schiedsrichter": "anthropic/claude-sonnet-5.5",
+  "such_modell": "anthropic/claude-haiku-5.5",
+  "intervall": 60,
+  "ki_tag": "ai-processed",
+  "tags_behalten": ["ai-processed"],
+  "pausiert": false,
+  "web_port": 3000,
+  "web_benutzer": "admin",
+  "web_passwort": "BITTE-AENDERN"
+}

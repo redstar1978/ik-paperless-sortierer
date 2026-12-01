@@ -1,0 +1,104 @@
+{
+  "_hinweis": "BEISPIEL einer erfundenen Familie. Diese Datei wird beim Einrichten im Interview mit Claude Code durch deine eigene ersetzt (siehe CLAUDE.md).",
+  "haushalt": {
+    "name": "Familie Muster",
+    "beschreibung": "Privathaushalt in Musterstadt. Ablage für Familien-Dokumente.",
+    "gemeinsam": "Familie"
+  },
+  "personen": {
+    "Max": "Max Muster (Vater). Arbeitgeber: Beispiel Maschinenbau. Betreibt nebenbei ein kleines Online-Gewerbe.",
+    "Erika": "Erika Muster, geb. Beispiel (Mutter). Arbeitgeber: Stadtverwaltung Musterstadt.",
+    "Lena": "Lena Muster (Tochter).",
+    "Tim": "Tim Muster (Sohn).",
+    "Familie": "Gemeinsamer Haushalt: Haus, Strom/Wasser/Müll, Internet, Familienurlaub, Grundbesitz."
+  },
+  "personen_regeln": "Person = Adressat bzw. Vertragsinhaber/Versicherungsnehmer/Patient. \"Familie\" NUR für den gemeinsamen Haushalt oder wenn mehrere Personen gemeinsam adressiert sind (z.B. gemeinsamer Steuerbescheid -> Max und Erika). Kinder-Dokumente (Kita, Schule, Arzt der Kinder, Kindergeld) -> das jeweilige Kind. Ist niemand erkennbar -> Max.",
+  "dokumenttypen": {
+    "Rechnung": "Rechnung, Invoice, Beitragsrechnung, Abrechnung mit Zahlbetrag",
+    "Quittung / Kassenbon": "Kassenbon, Quittung, Kaufbeleg, Zahlungsbestätigung",
+    "Gutschrift": "Gutschrift, Erstattung",
+    "Mahnung / Inkasso": "Zahlungserinnerung, Mahnung, Inkassoschreiben, Ratenzahlungsvereinbarung",
+    "Kontoauszug": "Kontoauszug, Kreditkartenabrechnung, Depotauszug",
+    "Lohn- / Gehaltsabrechnung": "Verdienst-, Entgelt-, Lohn-, Gehaltsabrechnung",
+    "Bescheid": "Behördlicher Bescheid: Steuerbescheid, Rentenbescheid, Gebührenbescheid, Bewilligung",
+    "Bescheinigung / Nachweis": "Bescheinigung, Lohnsteuerbescheinigung, Meldebescheinigung, Renteninformation, Jahresbescheinigung",
+    "Vertrag": "Vertrag, Arbeitsvertrag, Kaufvertrag, Mietvertrag, Darlehensvertrag",
+    "Vertragsänderung": "Nachtrag, Anpassung, Tarifwechsel, Beitragsanpassung",
+    "Kündigung": "Kündigung und Kündigungsbestätigung",
+    "Versicherungsschein": "Versicherungsschein, Police, eVB",
+    "Angebot": "Angebot, Kostenvoranschlag",
+    "Bestellung / Auftragsbestätigung": "Bestellbestätigung, Auftragsbestätigung, Buchungsbestätigung",
+    "Lieferschein / Versand": "Lieferschein, Versandbestätigung, Paketschein",
+    "Antrag / Formular": "Antrag, Formular, Anmeldung, Vollmacht, Schadenmeldung",
+    "Schreiben / Information": "Allgemeiner Brief, Information, Mitteilung, Newsletter",
+    "AGB / Bedingungen": "AGB, Versicherungsbedingungen, Widerrufsbelehrung, Datenschutzhinweise",
+    "Anleitung": "Bedienungsanleitung, Handbuch, Garantiekarte, Datenblatt",
+    "Zeugnis / Urkunde": "Zeugnis, Urkunde, Zertifikat, Ausweis, Zulassungsbescheinigung",
+    "Arztbrief / Befund": "Arztbrief, Befund, Rezept, Attest, Krankmeldung",
+    "Steuererklärung": "Eigene Steuererklärung, ELSTER-Protokoll, Belegübersicht"
+  },
+  "dokumenttyp_regeln": "Schreiben einer Behörde, das etwas festsetzt, bewilligt oder ablehnt = \"Bescheid\"; Zahlungsaufforderungen nach Fälligkeit = \"Mahnung / Inkasso\".",
+  "themen": {
+    "Bank & Finanzen": "Konten, Kredite, Ratenkauf, PayPal, Geldanlage, Schufa",
+    "Steuern": "Finanzamt, Einkommensteuer, Kfz-Steuer, Grundsteuer",
+    "Versicherung": "Alle privaten Versicherungen",
+    "Gesundheit": "Krankenkasse, Ärzte, Apotheke, Pflege",
+    "Rente & Vorsorge": "Rentenversicherung, Betriebsrente, Riester",
+    "Arbeit & Gehalt": "Arbeitgeber, Lohn, Arbeitsvertrag, Bewerbungen",
+    "Haus & Bau": "Eigenheim, Handwerker, Baumarkt, Bausparen, Garten",
+    "Energie & Nebenkosten": "Strom, Gas, Wasser, Müll, Photovoltaik",
+    "Internet & Telefon": "Internet, Festnetz, Mobilfunk, Rundfunkbeitrag",
+    "Auto & Mobilität": "Auto, Werkstatt, Reifen, TÜV, Zulassung, Laden, Bahn",
+    "Einkauf & Garantie": "Online-/Ladenkäufe, Bestellungen, Garantie, Rücksendung",
+    "Behörden & Ausweise": "Stadt, Gemeinde, Meldewesen, Ausweise",
+    "Schule & Kita": "Kita, Schule, Ausbildung, Kindergeld",
+    "Recht & Forderungen": "Rechtsanwalt, Inkasso, Verbraucherschutz",
+    "Freizeit & Urlaub": "Urlaub, Camping, Vereine, Sport, Hobby",
+    "Abos & Digitales": "Software, Cloud, Streaming, Apps",
+    "Gewerbe": "Das Nebengewerbe von Max"
+  },
+  "themen_regeln": "\"Einkauf & Garantie\" nur bei Warenkäufen/Bestellungen/Garantie, nicht zusätzlich bei Gewerbe.",
+  "versicherung_thema": "Versicherung",
+  "versicherungsarten": {
+    "Kfz": "Kfz-Haftpflicht, Kasko, Wohnwagen, Schutzbrief",
+    "Privathaftpflicht": "Private Haftpflicht, Tierhalterhaftpflicht",
+    "Hausrat": "Hausratversicherung",
+    "Wohngebäude": "Wohngebäude, Elementar",
+    "Rechtsschutz": "Rechtsschutzversicherung",
+    "Leben & Rente": "Lebensversicherung, private Rentenversicherung",
+    "Berufsunfähigkeit": "Berufsunfähigkeit",
+    "Unfall": "Unfallversicherung",
+    "Kranken & Pflege Zusatz": "Private Zusatzversicherungen",
+    "Reise & Geräte": "Reiserücktritt, Handyversicherung",
+    "Sonstige": "andere Versicherungen"
+  },
+  "steuern": {
+    "aktiv": true,
+    "marker": "tag:steuern",
+    "regeln": "steuerrelevant=true NUR für Unterlagen, die man für die Einkommensteuererklärung braucht: Lohnsteuerbescheinigung, Steuerbescheid, Bescheinigung über Entgeltersatzleistungen, Rentenbezugsmitteilung, Beitragsbescheinigungen zur Vorlage beim Finanzamt, Spendenquittungen, Handwerkerrechnungen am selbst genutzten Haus, Kinderbetreuungskosten, Arbeitsmittel/Fortbildung, Steuerberater/Steuersoftware. NICHT: normale Gehaltsabrechnungen, Policen, Einkäufe, Mahnungen. steuerjahr = das Jahr, für das der Beleg gilt (Lohnsteuerbescheinigung 2025 -> 2025)."
+  },
+  "gewerbe": {
+    "aktiv": true,
+    "seit": "2025-03",
+    "thema": "Gewerbe",
+    "beschreibung": "Max verkauft nebenbei selbst gebaute Holzspielzeuge online. Rechnungen von Max an Kunden = Einnahme; Material, Werkzeug, Versand fürs Gewerbe = Ausgabe; Gewerbeanmeldung, Steuernummer = Dokument.",
+    "arten": {"Ausgabe": "Kosten fürs Gewerbe", "Einnahme": "Verkäufe/Rechnungen an Kunden", "Dokument": "Anmeldung, Steuernummer, Behördenpost zum Gewerbe"},
+    "pfade": {"Ausgabe": "Gewerbe Ausgabe", "Einnahme": "Gewerbe Einnahme", "Dokument": "Gewerbe Dokumente"}
+  },
+  "korrespondent_regeln": "Bei Rechnungen, die Max selbst an Kunden schreibt: \"Max Muster\".",
+  "titel_regeln": "kurzer, aussagekräftiger deutscher Titel (Absender + Inhalt + ggf. Nummer/Monat), z.B. \"Lohnabrechnung März 2026\", \"Kfz-Versicherung Beitragsrechnung 2026\". Monat/Jahr bei wiederkehrenden Dokumenten.",
+  "zusatzregeln": [],
+  "speicherpfade": {
+    "reihenfolge": ["gewerbe", "steuern", "versicherung", "privat"],
+    "steuern": "Steuern {jahr}",
+    "steuern_vorlage": "Steuern/{jahr}/{{{{ correspondent }}}} - {{{{ title }}}}",
+    "versicherung": "Versicherung: {art}",
+    "privat": "Privat: {person}"
+  },
+  "such_beispiele": [
+    "Wo ist die Lohnsteuerbescheinigung 2025 von Erika?",
+    "Welche Kfz-Versicherungen haben wir gerade?",
+    "Zeig mir die Arztbriefe von Tim",
+    "Welche Dokumente brauche ich für die Steuer 2025?"
+  ]
+}

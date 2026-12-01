@@ -1,0 +1,6 @@
+Die Schriften in diesem Ordner stehen unter der SIL Open Font License, Version 1.1 (https://openfontlicense.org):
+
+- IBM Plex Sans / IBM Plex Mono – Copyright © 2017 IBM Corp. (https://github.com/IBM/plex)
+- Archivo – Copyright 2016 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+
+Die Dateien sortierer-logo.svg und ik-plakette.svg sind Kennzeichen von Ingo Köttker und nicht Teil der MIT-Lizenz.

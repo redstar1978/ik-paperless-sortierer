@@ -1,0 +1,13 @@
+[Unit]
+Description=IK Sortierer (KI-Sortierung für Paperless-ngx via OpenRouter + Weboberfläche :3000)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/paperless-sortierer
+ExecStart=/usr/bin/python3 -u /opt/paperless-sortierer/sortierer.py
+Restart=always
+RestartSec=20
+
+[Install]
+WantedBy=multi-user.target
