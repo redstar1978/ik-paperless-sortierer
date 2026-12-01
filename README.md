@@ -24,14 +24,15 @@ und keine Ordnung mehr. Genau aus so einer Lage ist dieses Projekt entstanden:
 | Korrespondenten | 1.122 | 781 |
 | Tags | 2.985 | 26 |
 | Dokumenttypen | 485 | 22 |
-| Kosten der Neusortierung von 3.622 Dokumenten | | ca. 11 $ einmalig |
+
+Und das Ganze ist günstig: **im laufenden Betrieb meist unter 1 $ im Monat** (siehe [Was kostet das?](#was-kostet-das)).
 
 ## Was er kann
 
 - **Feste Ordnung statt Wildwuchs.** Die KI darf nur Personen, Themen, Dokumenttypen und Versicherungsarten aus
   *deiner* Liste vergeben. Neue Themen legst du selbst in Paperless an (Tag unter „Thema“) – der Sortierer übernimmt sie.
 - **Zwei Modelle + Schiedsrichter.** Jedes Dokument wird von zwei günstigen Modellen unterschiedlicher Anbieter
-  eingeordnet. Sind sie sich uneinig, entscheidet ein stärkeres Modell. Kosten: ca. 0,1–0,5 Cent pro Dokument.
+  eingeordnet. Sind sie sich uneinig, entscheidet ein stärkeres Modell. Kosten: im Schnitt **unter 1 Cent pro Dokument**.
 - **Lernt von deinen Korrekturen.** Ändere einfach in Paperless etwas – der Sortierer merkt sich die Abweichung und
   nimmt sie als Regel mit. Außerdem bekommt die KI zu jedem Dokument die letzten Dokumente desselben Absenders als Vorlage.
 - **Speicherpfade mit Vorrang-Regeln**, z.B. Gewerbe → Steuern je Jahr → Versicherung je Art → Privat je Person.
@@ -62,7 +63,7 @@ nach deinen Wünschen, macht ein Backup, testet Modelle, zeigt dir Stichproben �
 1. **Was du brauchst**
    - ein laufendes **Paperless-ngx** (empfohlen 2.19+ oder 3.x) mit Admin-Zugang und Shell-Zugriff auf den Server
    - einen Rechner/Container mit **Python 3.10+** für den Dienst (512 MB RAM reichen)
-   - einen **OpenRouter-Schlüssel** mit etwas Guthaben (https://openrouter.ai/keys), für ca. 3.000 Dokumente reichen 10–15 $
+   - einen **OpenRouter-Schlüssel** mit etwas Guthaben (https://openrouter.ai/keys) – **5 $ reichen für den Anfang** (siehe Kosten unten)
    - [**Claude Code**](https://claude.com/claude-code) (oder einen anderen Coding-Agenten, siehe `AGENTS.md`)
 
 2. **Repository holen und Agent starten**
@@ -88,6 +89,34 @@ Der Agent folgt dann der [`CLAUDE.md`](CLAUDE.md):
 
 Das Interview ist der wichtigste Teil: Die Beispiel-Ordnung in `sortierer/taxonomie.example.json` gehört einer
 erfundenen Familie und ist nur ein Startpunkt. Der Agent baut mit dir deine eigene `taxonomie.json`.
+
+## Was kostet das?
+
+Kurz: **wenig.** Die Software ist kostenlos, bezahlt werden nur die KI-Anfragen bei OpenRouter – nach Verbrauch,
+ohne Abo. Beispielwerte aus einem echten Haushalt (Dezember 2026, Preise auf openrouter.ai können sich ändern):
+
+| Wofür | Kosten |
+|---|---:|
+| **Laufender Betrieb:** ein neues Dokument einsortieren | ca. **0,1–1 Cent** |
+| **Laufender Betrieb:** eine Frage an die KI-Suche oder den Paperless-Chat | ca. **0,2–1 Cent** |
+| Chat-Suchindex für das ganze Archiv (3.600 Dokumente, einmalig) | ca. **0,20 $** |
+| **Typischer Monat** (≈ 30 neue Dokumente + einige Fragen) | **meist unter 1 $** |
+
+**Einmalig: die große Aufräum-Aktion.** Wer sein Archiv einmal komplett neu sortieren lässt, zahlt dafür einmal
+etwa **0,3 Cent pro Dokument** – also grob:
+
+| Archivgröße | einmalige Neusortierung |
+|---:|---:|
+| 500 Dokumente | ca. 1,50 $ |
+| 1.000 Dokumente | ca. 3 $ |
+| 3.600 Dokumente | ca. 11 $ |
+
+Darin steckt schon die gründliche Variante: zwei Modelle prüfen jedes Dokument, bei Uneinigkeit entscheidet
+ein drittes. Wer sparen will, lässt den Schiedsrichter weg oder testet erst mit einem Teil der Dokumente –
+der Agent nennt dir vor jedem größeren Lauf die erwarteten Kosten und fragt nach.
+
+Tipp: Bei OpenRouter kannst du für deinen Schlüssel ein **Ausgabenlimit** setzen (z.B. 5 $ im Monat) –
+dann kann nie mehr ausgegeben werden, egal was passiert. Die Weboberfläche zeigt die Kosten jederzeit an.
 
 ## Demo ansehen (ohne Paperless, ohne Schlüssel)
 

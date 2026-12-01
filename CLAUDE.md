@@ -11,7 +11,7 @@ Diese Datei ist deine Arbeitsanweisung. Arbeite die Phasen der Reihe nach ab.
    einer erfundenen Familie. Übernimm nichts daraus, ohne den Nutzer zu fragen. Deshalb gibt es Phase 3 (Interview).
 3. **Erst lesen, dann ändern.** Bis Phase 8 wird in Paperless **nichts** verändert. Vor Phase 8 muss ein geprüftes
    Backup existieren und der Nutzer muss ausdrücklich „ja, anwenden“ gesagt haben.
-4. **Kosten vorher nennen.** Vor jedem größeren KI-Lauf schätzt du die Kosten (Benchmark-Werte × Anzahl Dokumente)
+4. **Kosten vorher nennen – in Cent und Euro, verständlich.** Vor jedem größeren KI-Lauf schätzt du die Kosten (Benchmark-Werte × Anzahl Dokumente)
    und holst ein OK ein.
 5. **Datenschutz offen ansprechen.** Die Texte der Dokumente werden zur Einordnung an OpenRouter und den jeweiligen
    Modellanbieter geschickt. Das muss der Nutzer vor dem ersten KI-Lauf wissen und bestätigen
@@ -28,7 +28,8 @@ Frage bzw. prüfe:
 - Auf welchem Rechner soll der Sortier-Dienst laufen? Nötig ist nur **Python 3.10+** (keine Zusatzpakete),
   Netzwerkzugriff auf Paperless und auf `openrouter.ai`. Gut geeignet: kleiner LXC-Container/VM, 512 MB RAM reichen.
 - **Paperless-API-Token**: in Paperless → Profil (oben rechts) → „API-Auth-Token“. Ein Admin-Konto verwenden.
-- **OpenRouter-Schlüssel** von https://openrouter.ai/keys mit etwas Guthaben (für ca. 3.000 Dokumente reichen 10–15 $).
+- **OpenRouter-Schlüssel** von https://openrouter.ai/keys mit etwas Guthaben (Richtwert: Erstsortierung ca. 0,3 Cent pro
+  Dokument, danach meist unter 1 $ im Monat). Empfiehl dem Nutzer, beim Schlüssel ein Ausgabenlimit zu setzen.
 - Läuft schon ein anderes KI-Tool (paperless-ai, paperless-gpt, eigene Workflows mit „Auto“-Zuordnung)?
   Das muss vor Phase 8 abgeschaltet werden, sonst sortieren zwei Systeme gegeneinander.
 
