@@ -6,7 +6,7 @@ import datetime, json, os, random, sys, tempfile
 HIER = os.path.dirname(os.path.abspath(__file__))
 SORT = os.path.join(HIER, "..", "sortierer")
 tmp = tempfile.mkdtemp(prefix="ik-demo-")
-cfg = {"paperless_url": "http://paperless.demo:8000", "paperless_link": "http://paperless.demo:8000", "paperless_token": "demo",
+cfg = {"paperless_url": "http://paperless.demo:8000", "paperless_link_lokal": "http://paperless.demo:8000", "paperless_link_online": "", "sortierer_online": "", "link_modus": "auto", "paperless_token": "demo",
        "openrouter_key": "demo", "modelle": ["anthropic/claude-haiku-5.5", "openai/gpt-6-luna"], "schiedsrichter": "anthropic/claude-sonnet-5.5",
        "such_modell": "anthropic/claude-haiku-5.5", "intervall": 60, "ki_tag": "ai-processed", "tags_behalten": ["ai-processed"],
        "pausiert": False, "web_port": int(os.environ.get("DEMO_PORT", 3999)), "web_benutzer": "demo", "web_passwort": "demo"}

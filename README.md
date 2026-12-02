@@ -42,6 +42,9 @@ Und das Ganze ist günstig: **im laufenden Betrieb meist unter 1 $ im Monat** (s
   der kompletten Ordnung und Einstellungen.
 - **Kostenstatistik:** Was hat es heute, diese Woche, diesen Monat, dieses Jahr gekostet – aufgeteilt nach Modell und
   Grund (Sortierung, Schiedsrichter, KI-Suche, Paperless-Chat, einmalige Erstsortierung), mit Prognose und Guthaben-Reichweite.
+- **Verknüpfungen passend zum Aufruf:** Öffnest du die Oberfläche im Heimnetz, führen alle Links zur lokalen
+  Paperless-Adresse, kommst du über das Internet (z.B. per Cloudflare-Tunnel), zur Online-Adresse. Einstellbar unter
+  „Einstellungen → Verknüpfungen zu Paperless“ (automatisch, immer lokal oder immer online).
 - **KI-Suche im Dialog:** „Wo ist die Lohnsteuerbescheinigung 2025?“ – die KI durchsucht Paperless, liest die
   passenden Dokumente und zeigt sie als Karten an.
 - Nur Python-Standardbibliothek, keine Abhängigkeiten. Läuft in jedem kleinen Container.
@@ -132,7 +135,8 @@ python3 demo/demo.py        # -> http://localhost:3999  (Benutzer demo, Passwort
   Wer das nicht möchte, kann in `config.json` mit `ki_endpunkt` eine eigene OpenAI-kompatible Schnittstelle
   (z.B. ein lokales Modell) eintragen – die Qualität vorher mit `werkzeuge/04_benchmark.py` prüfen.
 - Zugangsdaten stehen nur in `sortierer/config.json` (in `.gitignore`). Die Weboberfläche ist per Passwort geschützt
-  und für das Heimnetz gedacht – nicht ungeschützt ins Internet stellen.
+  und für das Heimnetz gedacht – nicht ungeschützt ins Internet stellen. Wer sie online nutzt, sollte sie nur über
+  HTTPS (z.B. Cloudflare-Tunnel oder Reverse-Proxy) und mit einem starken Passwort erreichbar machen.
 
 ## Aufbau
 

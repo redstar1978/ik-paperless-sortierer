@@ -1,5 +1,5 @@
 """Weboberfläche des IK Sortierers (Port 3000). Gestaltung: „Software von Ingo Köttker“."""
-import json, html, base64, datetime, collections, threading, urllib.parse, urllib.request, os, re
+import json, html, base64, datetime, collections, threading, urllib.parse, urllib.request, os, re, ipaddress
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import sortierer as S_  # noqa
 from sortierer import CFG, CFG_DATEI, DB, LOCK, K, LETZTER_LAUF, HIER
@@ -172,8 +172,52 @@ def seite(titel, aktiv, inhalt, skript=""):
 {skript}</body></html>"""
 
 
+# ---------------------------------------------------------------- Verknüpfungen lokal / online
+ANFRAGE = threading.local()  # Host, über den die aktuelle Anfrage kam (je Thread)
+LINK_MODI = {"auto": "Automatisch erkennen", "lokal": "Immer die lokale Adresse", "online": "Immer die Online-Adresse"}
+
+
+def hostname(adresse):
+    """Rechnername aus einer Adresse oder einem Host-Kopf, kleingeschrieben und in Punycode (müller.de → xn--mller-kva.de)."""
+    a = (adresse or "").strip()
+    if not a: return ""
+    h = urllib.parse.urlsplit(a if "//" in a else "//" + a).hostname or ""
+    try:
+        return h.encode("idna").decode().lower()
+    except Exception:
+        return h.lower()
+
+
+def ist_privat(h):
+    """True für Adressen im Heimnetz: private IPs, localhost und Namen ohne Punkt oder mit .local/.lan/.fritz.box …"""
+    if not h: return True
+    try:
+        ip = ipaddress.ip_address(h)
+        return ip.is_private or ip.is_loopback or ip.is_link_local
+    except ValueError:
+        return "." not in h or h.endswith((".local", ".lan", ".home", ".home.arpa", ".internal", ".intranet", ".fritz.box", ".localdomain"))
+
+
+def aufruf_host():
+    return getattr(ANFRAGE, "host", "")
+
+
+def ist_online():
+    """Wurde die Oberfläche über das Internet aufgerufen? Dann sollen die Paperless-Verknüpfungen auch online zeigen."""
+    modus = CFG.get("link_modus", "auto")
+    if modus in ("lokal", "online"): return modus == "online"
+    h = aufruf_host()
+    eigen = hostname(CFG.get("sortierer_online", ""))
+    return bool(h) and ((eigen and h == eigen) or not ist_privat(h))
+
+
+def link_lokal():
+    return (CFG.get("paperless_link_lokal") or CFG.get("paperless_link") or CFG["paperless_url"]).rstrip("/")
+
+
 def plink():
-    return CFG.get("paperless_link", CFG["paperless_url"]).rstrip("/")
+    online = (CFG.get("paperless_link_online") or "").rstrip("/")
+    return online if online and ist_online() else link_lokal()
 
 
 def dok_link(i):
@@ -329,12 +373,25 @@ def einstellungen(meldung=""):
               ("Prüfintervall in Sekunden", "wie oft nach neuen Dokumenten gesehen wird", "intervall", CFG.get("intervall", 60)),
               ("Tags, die nie entfernt werden", "kommagetrennt", "tags_behalten", ", ".join(CFG["tags_behalten"]))]
     f = "".join(f'<div class="feld"><label for="{k}"><b>{n}</b><small>{h}</small></label><input id="{k}" name="{k}" value="{E(str(v))}"></div>' for n, h, k, v in felder)
+    lf = [("Paperless im Heimnetz", "z.B. http://192.168.178.10:8000 – leer = Verbindungsadresse", "paperless_link_lokal", CFG.get("paperless_link_lokal") or CFG.get("paperless_link", ""), "http://…"),
+          ("Paperless online", "z.B. https://paperless.example.de – leer = immer lokal", "paperless_link_online", CFG.get("paperless_link_online", ""), "https://…"),
+          ("Diese Oberfläche online", "Adresse, unter der der IK Sortierer aus dem Internet erreichbar ist (hilft bei der Erkennung)", "sortierer_online", CFG.get("sortierer_online", ""), "https://…")]
+    link_felder = "".join(f'<div class="feld"><label for="{k}"><b>{n}</b><small>{h}</small></label><input id="{k}" name="{k}" value="{E(str(v))}" placeholder="{ph}" inputmode="url"></div>' for n, h, k, v, ph in lf)
+    modus = CFG.get("link_modus", "auto")
+    link_felder += ('<div class="feld"><label for="link_modus"><b>Welche Adresse verwenden?</b><small>automatisch: nach der Adresse, über die du diese Seite aufrufst</small></label><select id="link_modus" name="link_modus">'
+                    + "".join(f'<option value="{k}"{" selected" if k == modus else ""}>{v}</option>' for k, v in LINK_MODI.items()) + "</select></div>")
     return seite("Einstellungen", "/einstellungen", f"""
 <h1>Einstellungen</h1><p class="unter">Änderungen gelten sofort, ein Neustart ist nicht nötig. Modellnamen wie auf openrouter.ai/models.</p>
 {f'<div class="hinweis">{E(meldung)}</div>' if meldung else ''}
 <form method="post" action="/einstellungen">{f}
 <div class="feld"><label for="pausiert"><b>Sortierer pausieren</b><small>neue Dokumente bleiben unsortiert, bis du wieder einschaltest</small></label><input type="checkbox" id="pausiert" name="pausiert" {"checked" if CFG.get("pausiert") else ""} style="width:22px;height:22px"></div>
+<h2>Verknüpfungen zu Paperless</h2>
+<p class="klein">Klicks auf Dokument-Nummern, Ordner und Suchtreffer öffnen Paperless. Wird diese Oberfläche im Heimnetz aufgerufen,
+zeigen sie auf die lokale Adresse, kommt der Aufruf über das Internet, auf die Online-Adresse.</p>
+{link_felder}
 <p><button>Speichern</button></p></form>
+<div class="hinweis">Diese Seite wurde gerade über <b class="nr">{E(aufruf_host() or "unbekannt")}</b> aufgerufen ({"online" if ist_online() else "lokal"}).
+Verknüpfungen zeigen deshalb auf <a href="{E(plink())}" target="_blank" class="nr">{E(plink())}</a>.</div>
 <h2>Verbindung</h2><div class="feld"><label><b>Paperless</b></label><span class="nr">{E(CFG['paperless_url'])}</span></div>
 <div class="feld"><label><b>KI-Anbieter</b></label><span>OpenRouter</span></div>
 <div class="feld"><label><b>Zuletzt gesehene Dokument-Nr.</b></label><span class="nr">#{E(str(S_.status('letzte_id')))}</span></div>""")
@@ -701,7 +758,12 @@ class H(BaseHTTPRequestHandler):
     def weiter(self, ziel):
         self.send_response(303); self.send_header("Location", ziel); self.end_headers()
 
+    def host_merken(self):
+        h = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or ""
+        ANFRAGE.host = hostname(h.split(",")[0])
+
     def do_GET(self):
+        self.host_merken()
         u = urllib.parse.urlparse(self.path)
         if u.path.startswith("/static/"):
             n = os.path.basename(u.path)
@@ -726,6 +788,7 @@ class H(BaseHTTPRequestHandler):
             self.antwort(seite("Fehler", "", f"<h1>Da ist etwas schiefgegangen</h1><pre>{E(repr(e))}</pre>"), 500)
 
     def do_POST(self):
+        self.host_merken()
         if not self.auth(): return
         n = int(self.headers.get("Content-Length", 0)); roh = self.rfile.read(n).decode()
         if self.path == "/api/suche":
@@ -742,6 +805,13 @@ class H(BaseHTTPRequestHandler):
             CFG["intervall"] = max(15, int(f.get("intervall", 60) or 60))
             CFG["tags_behalten"] = [t.strip() for t in f.get("tags_behalten", "").split(",") if t.strip()]
             CFG["pausiert"] = "pausiert" in f
+            alle = {k: v[0] for k, v in urllib.parse.parse_qs(roh, keep_blank_values=True).items()}  # leere Felder = Adresse löschen
+            for k, schema in (("paperless_link_lokal", "http://"), ("paperless_link_online", "https://"), ("sortierer_online", "https://")):
+                if k in alle:
+                    v = alle[k].strip().rstrip("/")
+                    CFG[k] = (v if "://" in v else schema + v) if v else ""
+            if f.get("link_modus") in LINK_MODI: CFG["link_modus"] = f["link_modus"]
+            if CFG.get("paperless_link_lokal"): CFG.pop("paperless_link", None)
             with open(CFG_DATEI, "w") as fh: json.dump(CFG, fh, ensure_ascii=False, indent=2)
             return self.antwort(einstellungen("Gespeichert. Gilt ab sofort."))
         if self.path == "/neu" and f.get("id", "").isdigit():

@@ -173,6 +173,11 @@ und das Skript wie in Phase 8 im Container ausführen.
 
 1. Ordner `sortierer/` (inkl. `static/`, `config.json`, `taxonomie.json`) nach `/opt/paperless-sortierer/` auf dem
    Ziel-Rechner kopieren, `chmod 600 config.json`. In `config.json` `web_benutzer`/`web_passwort` setzen lassen.
+   Frage, ob Paperless und/oder der Sortierer auch aus dem Internet erreichbar sind (Cloudflare-Tunnel, Reverse-Proxy).
+   Dann `paperless_link_lokal` (Heimnetz-Adresse), `paperless_link_online` (öffentliche Paperless-Adresse) und
+   `sortierer_online` (öffentliche Adresse dieser Oberfläche) eintragen, `link_modus` auf `auto` lassen. Die Links
+   in der Oberfläche richten sich dann nach der Adresse, über die sie aufgerufen wird. Alles leer = immer `paperless_url`.
+   Das geht auch später in der Oberfläche unter „Einstellungen → Verknüpfungen zu Paperless“.
 2. `python3 werkzeuge/10_statistik_uebernehmen.py` (mit `SORTIERER_DB=/opt/paperless-sortierer/sortierer.db`,
    wenn die Werkzeuge auf demselben Rechner laufen; sonst die erzeugte `sortierer.db` mitkopieren).
    Wichtig: Das setzt die letzte Dokument-ID – sonst würde der Dienst alle alten Dokumente erneut sortieren.
